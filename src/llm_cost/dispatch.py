@@ -7,6 +7,7 @@ from typing import Any
 
 from .claude import DEFAULT_PRICING_TABLE as _CLAUDE_TABLE
 from .claude import cost as _claude_cost
+from .claude import normalize_model_id as _claude_normalize
 from .gemini import DEFAULT_PRICING_TABLE as _GEMINI_TABLE
 from .gemini import cost as _gemini_cost
 from .openai import DEFAULT_PRICING_TABLE as _OPENAI_TABLE
@@ -67,8 +68,13 @@ def provider_for(model: str) -> Provider:
         <Provider.GOOGLE: 'google'>
     """
     m = model.strip().lower()
+    # Anthropic ids may arrive in Bedrock form (e.g. "anthropic.claude-...",
+    # "us.anthropic.claude-...", or a full Bedrock ARN).  Canonicalise through
+    # the Claude normaliser so cost_for() can price those forms instead of
+    # rejecting them as UNKNOWN.
+    canonical = _claude_normalize(m)
     for prefix in _CLAUDE_PREFIXES:
-        if m.startswith(prefix):
+        if m.startswith(prefix) or canonical.startswith(prefix):
             return Provider.ANTHROPIC
     for prefix in _OPENAI_PREFIXES:
         if m.startswith(prefix):

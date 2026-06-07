@@ -67,6 +67,26 @@ def test_provider_strips_whitespace():
     assert provider_for("  claude-sonnet-4-6  ") == Provider.ANTHROPIC
 
 
+def test_provider_claude_bedrock_prefixed():
+    # "anthropic." prefixed Bedrock id should still route to Anthropic
+    assert provider_for("anthropic.claude-sonnet-4-5-v1:0") == Provider.ANTHROPIC
+
+
+def test_provider_claude_bedrock_inference_profile():
+    # Cross-region inference-profile prefixes (us./eu./apac./global.)
+    assert provider_for("us.anthropic.claude-sonnet-4-5") == Provider.ANTHROPIC
+
+
+def test_provider_claude_bedrock_arn():
+    arn = "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-v1:0"
+    assert provider_for(arn) == Provider.ANTHROPIC
+
+
+def test_provider_anthropic_hyphen_not_misrouted():
+    # "anthropic-" (hyphen, not the "anthropic." Bedrock prefix) is not a Claude id
+    assert provider_for("anthropic-but-not-claude") == Provider.UNKNOWN
+
+
 # ---------------------------------------------------------------------------
 # all_known_models
 # ---------------------------------------------------------------------------
@@ -106,6 +126,23 @@ def test_cost_for_claude_basic():
     # claude-sonnet-4-6: $3.00/M prompt, $15.00/M completion
     # 1000 + 500 = 0.003 + 0.0075 = 0.0105
     usd = cost_for("claude-sonnet-4-6", prompt_tokens=1000, completion_tokens=500)
+    assert usd == pytest.approx(0.0105)
+
+
+def test_cost_for_claude_bedrock_matches_canonical():
+    # A Bedrock-form id must price identically to its canonical name.
+    canonical = cost_for("claude-sonnet-4-5", prompt_tokens=1000, completion_tokens=500)
+    bedrock = cost_for(
+        "anthropic.claude-sonnet-4-5-v1:0",
+        prompt_tokens=1000,
+        completion_tokens=500,
+    )
+    assert bedrock == pytest.approx(canonical)
+
+
+def test_cost_for_claude_bedrock_arn():
+    arn = "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-v1:0"
+    usd = cost_for(arn, prompt_tokens=1000, completion_tokens=500)
     assert usd == pytest.approx(0.0105)
 
 
